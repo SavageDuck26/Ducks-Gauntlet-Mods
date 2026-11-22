@@ -1,9 +1,10 @@
+-- =================================================================================================
+-- Author:  SavageDuck26
+-- Purpose: Hotjoin: a modded client may pick a hero the party already uses, and a denied revive
+--          reply for a player this board dropped must not index nil.
+-- =================================================================================================
 
-local MOD_AUTHOR = "SavageDuck26"
-local MOD_DESCRIPTION = "In-game: route a duplicated hero to the right player."
-
-
-local MOD_NAME, log_message = Mods.init_mod()
+local MOD_NAME, _ = Mods.init_mod()
 
 Mods.hook:set_object(_G, "require", function(orig, path, ...)
     local result = orig(path, ...)

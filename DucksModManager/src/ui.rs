@@ -875,9 +875,9 @@ impl ModManagerApp {
         }
     }
 
-    /// Asks the releases page whether the manager itself has moved on. This is the only request
-    /// the check makes: `version.txt` is a few bytes, and the binary is only fetched once that says
-    /// there is something newer.
+    /// Asks the pack's manifest whether the manager itself has moved on. That file is a few hundred
+    /// bytes and is the only request a check makes unless its `manager_version` differs from this
+    /// build; only then is the release asset fetched and hashed.
     fn check_manager_update(&mut self) {
         match selfupdate::check() {
             Ok(Some(release)) => {

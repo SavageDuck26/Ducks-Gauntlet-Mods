@@ -1,17 +1,15 @@
+-- =================================================================================================
+-- Author:  SavageDuck26
+-- Purpose: Floor end: credit banked gold, mastery and cape unlocks to the right player.
+--
+--   score_synchronizer's getters resolve the player by avatar_type (score_synchronizer.lua:86-183),
+--   which cannot tell twins apart. screen_floor_end builds one sheet per player just before those
+--   reads, so remember that player and answer the lookup with it. Score tables are go_id-keyed.
+-- =================================================================================================
 
-local MOD_AUTHOR = "SavageDuck26"
-local MOD_DESCRIPTION = "Floor end: credit banked gold, mastery and cape unlocks to the right player."
+local MOD_NAME, _ = Mods.init_mod()
 
-
-local MOD_NAME, log_message = Mods.init_mod()
-
--- screen_floor_end builds one ResultSheet per player and then asks ScoreSynchronizer for that
--- player's banked gold, mastery events and colosseum reward. The getters are handed only the hero
--- name (avatar_type) and resolve the player with PlayerManager:get_player_info_by_avatar_type, which
--- cannot tell two players on one hero apart - so every sheet reads whichever duplicate it reaches
--- first, and the cape/gold bonus is decided from the wrong player's colosseum record. The sheet is
--- built for a player immediately before those reads (screen_floor_end.on_enter), so remember that
--- player and let the lookup return it. The score tables themselves are already keyed by go_id.
+-- Remember the sheet's player so the avatar_type lookup answers with it.
 local sheet_player_info = nil
 
 Mods.hook:set_object(_G, "require", function(orig, path, ...)

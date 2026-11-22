@@ -1,9 +1,4 @@
-
-local MOD_AUTHOR = "SavageDuck26"
-local MOD_DESCRIPTION = "Spawn a cape only once when two players are on the same hero."
-
-
-local MOD_NAME, log_message = Mods.init_mod()
+local MOD_NAME, _ = Mods.init_mod()
 
 -- DOES NOT WORK YET. Crashes on level load when same cape.
 

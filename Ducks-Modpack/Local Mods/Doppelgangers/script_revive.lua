@@ -1,21 +1,17 @@
+-- =================================================================================================
+-- Author:  SavageDuck26
+-- Purpose: Host: keep the skullcoin revive working when two players share a hero.
+--
+--   The revive resolves the owner with EntityAux.owner_go_id and transmits to it
+--   (game_server.lua:887-899); with duplicates that lookup can be empty, and get_spawn_position
+--   (:498-537) can return a stale or non-finite position. Both revive entry points are rebuilt here
+--   with those guards: a grant needs a known player, a connected owner and a finite position.
+-- =================================================================================================
 
-local MOD_AUTHOR = "SavageDuck26"
-local MOD_DESCRIPTION = "Host: keep the skullcoin revive working when two players share a hero."
+local MOD_NAME, _ = Mods.init_mod()
 
-
-local MOD_NAME, log_message = Mods.init_mod()
-
--- rpc_revive_request grants a revive by calling GameServer.revive_player, which resolves the
--- respawning player's owner with EntityAux.owner_go_id and hands that straight to
--- network_router:transmit_to. Two players on one hero can leave that lookup empty, and transmit_to
--- then dials the RPC with a nil peer, taking the host down mid-revive. Rebuild the same revive with
--- the two guards it is missing: a nil owner falls back to the player's own peer, and a missing
--- player_info stops the revive instead of indexing nil. Everything else matches the engine.
--- Engine positions are untrusted: a dead player leaves get_spawn_position with no living friend to
--- fall back on, so it can hand back a stale last_ground_position (or nil) from outside the floor,
--- and the owner client then spawns the avatar at it and the engine can spin. NaN fails x == x,
--- infinity fails the magnitude bound, so one check covers both. This file guards both ends of that
--- payload on the host: get_spawn_position (used by revives AND drop-ins) and the revive grant.
+-- Rebuild the engine revive with the guards it lacks: a nil owner falls back to the player's peer,
+-- a missing player_info stops it, and a non-finite spawn position is replaced or skipped.
 local POSITION_LIMIT = 100000
 
 local function is_finite(position)
@@ -39,6 +35,13 @@ local function revive_player_safely(self, player_go_id, hp_ratio)
     local owner = EntityAux.owner_go_id(player_go_id) or player_info.peer_id
 
     if not owner then
+        return
+    end
+
+    -- player_info outlives its peer: a grant to that owner is an undeliverable send inside a callback.
+    local peers = NetworkHost.peers
+
+    if peers and next(peers) ~= nil and peers[owner] == nil then
         return
     end
 
@@ -69,6 +72,32 @@ local function revive_player_safely(self, player_go_id, hp_ratio)
 
     self.network_router:transmit_to(owner, "from_server_revive_request_granted", player_go_id)
 end
+
+-- The engine's request handlers index player_info unguarded (game_server.lua:840-865); a twin
+-- re-created by a switch leaves a stale go_id. Stay silent: a denial indexes it on the client too.
+local function guard_revive_request(orig, self, sender, player_go_id, ...)
+    if not PlayerManager:get_player_info(player_go_id) then
+        return
+    end
+
+    return orig(self, sender, player_go_id, ...)
+end
+
+Mods.hook:set_object_path("GameServer", "rpc_revive_request", function(orig, self, sender, player_go_id, ...)
+    if not Doppelgangers.is_host() then
+        return orig(self, sender, player_go_id, ...)
+    end
+
+    return guard_revive_request(orig, self, sender, player_go_id, ...)
+end, MOD_NAME .. ".GameServer.rpc_revive_request", MOD_NAME)
+
+Mods.hook:set_object_path("GameServer", "rpc_revive_for_free_request", function(orig, self, sender, player_go_id, ...)
+    if not Doppelgangers.is_host() then
+        return orig(self, sender, player_go_id, ...)
+    end
+
+    return guard_revive_request(orig, self, sender, player_go_id, ...)
+end, MOD_NAME .. ".GameServer.rpc_revive_for_free_request", MOD_NAME)
 
 Mods.hook:set_object(_G, "require", function(orig, path, ...)
     local result = orig(path, ...)
@@ -109,11 +138,8 @@ Mods.hook:set_object(_G, "require", function(orig, path, ...)
             revive_player_safely(self, player_go_id, hp_ratio)
         end, MOD_NAME .. ".GameServer.rpc_revive_with_hp_ratio_request", MOD_NAME)
 
-        -- Every host spawn position funnels through get_spawn_position (revive, drop-in, delayed
-        -- entrance), and the engine hands back whatever friend_position / last_ground_position held.
-        -- A non-finite value makes the client spawn the avatar into nothing and the engine spin, so
-        -- report "no position" instead and let each caller take its own fallback (camera focus for a
-        -- revive, the entrance marker for a drop-in).
+-- Every host spawn funnels through get_spawn_position, so non-finite positions are reported as nil
+-- here and each caller takes its own fallback.
         Mods.hook:set_object_path("GameServer", "get_spawn_position", function(orig2, self, player_go_id)
             if not Doppelgangers.is_host() then
                 return orig2(self, player_go_id)

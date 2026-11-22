@@ -1,5 +1,5 @@
 local MOD_AUTHOR = "SavageDuck26"
-local MOD_VERSION = "2.3.0"
+local MOD_VERSION = "2.4.0"
 local MOD_DESCRIPTION = "Main function file to control other scripts"
 
 local MOD_NAME, log_message = Mods.init_mod(nil, "mods/AddUtility(REQUIRED_FOR_MODS)/AddUtility(REQUIRED_FOR_MODS).lua")
@@ -46,7 +46,7 @@ end, MOD_NAME .. ".require", MOD_NAME)
 -- =================================================================================================
 -- =================================================================================================
 -- =================================================================================================
-AddUtility = {}
+AddUtility = AddUtility or {}
 
 -- Update Functions
 AddUtility._update_callbacks = {}
