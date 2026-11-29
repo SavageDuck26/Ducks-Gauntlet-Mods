@@ -86,7 +86,8 @@ AddUtility.peer_runs_mod = function(peer_id)
 end
 
 -- is_avatar_type_in_use gets the hero, not the peer (game_server.lua:775), so remember who asked. A
--- vanilla board has none of the by-avatar-type guards: a twin is blocked when a board involved lacks mod.
+-- vanilla board has none of the by-avatar-type guards, and an unanswered peer is not proof of the
+-- mod: a twin needs BOTH the requester and the holder confirmed modded.
 Mods.hook:set_object_path("GameServer", "handle_from_client_player_drop_in_request", function(orig, self, peer_id, ...)
     AddUtility.post(REQUESTER_KEY, peer_id)
 
@@ -108,14 +109,14 @@ end, MOD_NAME .. ".LobbyManager.update", MOD_NAME)
 
 AddUtility.duplicate_blocked = function(avatar_type)
     local held = false
-    local holder_is_vanilla = false
+    local holder_not_modded = false
 
     for _, player_info in PlayerManager:players_iterator() do
         if player_info.avatar_type == avatar_type then
             held = true
 
-            if AddUtility.peer_runs_mod(player_info.peer_id) == false then
-                holder_is_vanilla = true
+            if AddUtility.peer_runs_mod(player_info.peer_id) ~= true then
+                holder_not_modded = true
             end
         end
     end
@@ -124,5 +125,5 @@ AddUtility.duplicate_blocked = function(avatar_type)
         return false
     end
 
-    return holder_is_vanilla or AddUtility.peer_runs_mod(AddUtility.get(REQUESTER_KEY)) == false
+    return holder_not_modded or AddUtility.peer_runs_mod(AddUtility.get(REQUESTER_KEY)) ~= true
 end
