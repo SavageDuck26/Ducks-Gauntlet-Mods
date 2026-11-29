@@ -6,7 +6,7 @@ local MOD_NAME, log_message = Mods.init_mod()
 Mods.hook:set_object(_G, "require", function(orig, path, ...)
     local result = orig(path, ...)
 
-    -- Check if path is under layouts but exclude specific files
+    -- Check if path is under layouts but exclude specific missing files
     if string.match(path, "^lua/dungeon/layouts/") 
         and not string.match(path, "audio_floor")
         and not string.match(path, "limbo")
@@ -17,12 +17,16 @@ Mods.hook:set_object(_G, "require", function(orig, path, ...)
         
         local floor_data = result
         floor_data.packages = {
+            -- Morak
             "resource_packages/morak",
             "resource_packages/elias/lava_boss",
+            -- Khamun
             "resource_packages/crypt_boss",
             "resource_packages/elias/crypt_boss",
+            -- Orox
             "resource_packages/cave_boss",
             "resource_packages/elias/cave_boss",
+            -- Misc/Splash
             "resource_packages/base",
             "resource_packages/surface_effects",
             "resource_packages/particle_effects",
@@ -33,18 +37,22 @@ Mods.hook:set_object(_G, "require", function(orig, path, ...)
             "resource_packages/food_units",
             "resource_packages/relic_units",
             "resource_packages/scripts_settings",
+            -- Crypt
             "modules/d01_crypt/resources",
             "resource_packages/d01_crypt",
             "resource_packages/elias/crypt_adventure",
             "resource_packages/elias/crypt_labyrinth",
+            -- Caves
             "modules/d01_caves/resources",
             "resource_packages/d01_caves",
             "resource_packages/elias/cave_adventure",
             "resource_packages/elias/cave_labyrinth",
+            -- Lava
             "modules/d01_lava/resources",
             "resource_packages/d01_lava",
             "resource_packages/elias/lava_adventure",
             "resource_packages/elias/lava_labyrinth",
+            -- Hub
             "modules/d01_hub_room/resources",
             "resource_packages/d01_hub_room",
             "resource_packages/elias/hubroom",

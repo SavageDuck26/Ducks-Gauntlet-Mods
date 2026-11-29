@@ -1,6 +1,6 @@
 
 local MOD_AUTHOR = "SavageDuck26"
-local MOD_DESCRIPTION = "Fixes issue where carried elemental doesn't properly notify the carrier to exit carry animation state"
+local MOD_DESCRIPTION = "Fixes issue where carried elemental doesn't properly notify the carrier to exit carry animation state."
 
 local MOD_NAME, log_message = Mods.init_mod()
 local function fix_carrier_animation_for_unit(unit)
@@ -36,7 +36,6 @@ local function fix_carrier_animation_for_unit(unit)
     EntityAux.queue_command_master(carrier_unit, "carrier", "exit_carry") -- Force the carrier component to exit carrying state
 end
 
--- List of elemental orb paths to hook
 local elemental_paths = {
     "gameobjects/carry/elemental_ice",
     "gameobjects/carry/elemental_heal",

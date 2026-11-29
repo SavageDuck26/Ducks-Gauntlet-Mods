@@ -7,9 +7,6 @@
 *Bug:* Pots cooldown + RandomLoadout do not display cooldown visuals correctly. (Reported by Siopilos) \
 *Proposed Fix:* N/A
 
-*Bug:* Orb effects (Elementals) do not work when you are inside Wiza Barrier / Valkyrie Shield Pot, or when you break orbs using immune abilities (Thor Murder, Valkyrie AoE weapon, or dash on orbs). (Reported by Siopilos) \
-*Proposed Fix:* Change effects to ignore i-frames by applying instead of effecting.
-
 *Bug:* Enemy ignore bug: Sometimes enemies ignore certain players. Happens when using Doppelgangers, if a player is the “second doppelganger” they become invisible to the host. \
 *Proposed Fix:* Overhaul entire system, too many bugs present. Assign unique IDs?
 
