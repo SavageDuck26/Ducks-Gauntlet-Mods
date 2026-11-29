@@ -26,7 +26,7 @@ _G.KNOSSOS_EXTRA_QUILTS_LAVA = {
                 'modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_ox_xix_ix__02_fountains_demons',
                 'modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_ox_xix_ix__03_fountainsandcenter_cultists',
                 'modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_xe_xix_xe__01_cultists',
-                'modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_xe_xix_xe__02_s_mixed',
+                -- 'modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_xe_xix_xe__02_s_mixed', -- Too many Eyes.
                 'modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_xi_xix_xo__02_sides_cultists',
                 'modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_xi_xix_xo__03_wide_demons',
                 'modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_xo_xix_xi__01_cultists',
