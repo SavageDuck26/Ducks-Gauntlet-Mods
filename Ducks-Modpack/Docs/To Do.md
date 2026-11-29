@@ -34,7 +34,6 @@ If a guest uses F3, Dead Man's Mod works correctly, but the run does not end whe
 *Proposed Fix:* N/A
 
 ## Mod Suggestions (no order):
-- Fifth Player. (Working pre-build in testing)
 - Lich balls should be able to damage enemies as well (currently they only damage towers).
 - Add new ball effects such as Confusion, Stealth, Charm, and Slow.
 - Increase Eye Boss threat range.
@@ -44,7 +43,6 @@ If a guest uses F3, Dead Man's Mod works correctly, but the run does not end whe
 - Add more death bosses.
 - Option to enable/disable island rooms in Knossos.
 - Option for Knossos to generate more linear room layouts.
-- Ability to save mod settings layouts in-game. (settings.json)
 - Option to turn all pots on a map into Gold Pots.
 - Alliance mod option to keep the same enemy types throughout all realms.
 - Live kill counter for each player under the hud. (Requested by AzazeL)
