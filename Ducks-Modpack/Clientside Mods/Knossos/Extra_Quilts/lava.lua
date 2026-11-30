@@ -23,7 +23,7 @@ _G.KNOSSOS_EXTRA_QUILTS_LAVA = {
                 'modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_ix_xix_ox__02_sides_mixed',
                 'modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_ox_xix_ix__01_cultists',
                 'modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_ox_xix_ix__02_fountains_cultists',
-                'modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_ox_xix_ix__02_fountains_demons',
+                -- 'modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_ox_xix_ix__02_fountains_demons', -- Too many Eyes.
                 'modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_ox_xix_ix__03_fountainsandcenter_cultists',
                 'modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_xe_xix_xe__01_cultists',
                 -- 'modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_xe_xix_xe__02_s_mixed', -- Too many Eyes.
@@ -79,6 +79,7 @@ _G.KNOSSOS_EXTRA_QUILTS_LAVA = {
                 'modules/d01_lava/quilts/base/lava_quilt_straight__o_xx_i_xx__01_crankbridge',
                 'modules/d01_lava/quilts/base/lava_quilt_straight__xx_e_xx_e__01_floor02',
                 'modules/d01_lava/quilts/base/lava_quilt_straight__xx_i_xx_o__01_crankbridge',
+                'modules/d01_lava/quilts/base/lava_quilt_straight__xx_o_xx_i__01_crankbridge',
             },
             straight_horiz_short = {
                 'modules/d01_lava/quilts/base/lava_quilt_straight__x_e_x_e__01_floor02',
