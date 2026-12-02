@@ -322,7 +322,7 @@ local function create_gravetrappers_config_ui()
                     id = "confusion_duration_slider",
                     type = "slider",
                     inherit = "slider",
-                    min = 1,
+                    min = 0,
                     max = 30,
                     value = GraveTrappers.CONFIG.confusion_duration or 4,
                     size = {200, 40},
