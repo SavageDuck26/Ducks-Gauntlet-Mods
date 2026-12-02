@@ -1,9 +1,4 @@
 ## Known Bugs (no order):
-*Bug:* RandomLoadout needs a visual update fix, loadouts don't update for those without the mods. (Reported by Siopilos) \
-*Proposed Fix:* Add update func for non-modded in AddUtil.\
-*Bug:* RandomLoadout visuals display correctly for all heroes on the 1st floor, but after using a teleport or entering the next floor, the visuals become incorrect again. \
-*Proposed Fix:* N/A
-
 *Bug:* Pots cooldown + RandomLoadout do not display cooldown visuals correctly. (Reported by Siopilos) \
 *Proposed Fix:* N/A
 
@@ -22,10 +17,10 @@
 *Bug:* Ducks Mods on the welcome screen display incorrect text. \
 *Proposed Fix:* Localization issue, can likely override widget.
 
-*Proposed Fix:* Necromancer's slow-area ability can launch players outside the map when used near jump pads.
+*Proposed Fix:* Necromancer's slow-area ability can launch players outside the map when used near jump pads. \
 *Proposed Fix:* Game-bug itself. Make sure movespeed doesn't affect jump distance?
 
-*Bug:* Root traps sometimes activate faster for non-host players.
+*Bug:* Root traps sometimes activate faster for non-host players. \
 *Proposed Fix:* N/A
 
 *Bug:* Character Selection + Dead Man's Mod: 

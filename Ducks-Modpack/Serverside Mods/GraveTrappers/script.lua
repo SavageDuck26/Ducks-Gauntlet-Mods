@@ -188,6 +188,11 @@ local function set_on_death_result_to_drop_grid(result, drop_spec, chance, max_i
 
     if drop then
         result.on_death_authorative = function (unit, is_local_hit, hit, component)
+            -- require caches this callback across sessions, so a host-installed copy outlives the flag.
+            if not _G.is_host_ducks_mods then
+                return
+            end
+
             local entity_spawner = FlowCallbacks.state_game.entity_spawner
             local position = Unit.world_position(unit, 0)
             local rotation = Quaternion.from_yaw_pitch_roll(0, 0, 0)
@@ -233,6 +238,11 @@ local function set_on_death_result_to_drop(result, drop_spec, chance)
 
     if drop then
         result.on_death_authorative = function (unit, is_local_hit, hit, component)
+            -- require caches this callback across sessions, so a host-installed copy outlives the flag.
+            if not _G.is_host_ducks_mods then
+                return
+            end
+
             local entity_spawner = FlowCallbacks.state_game.entity_spawner
             local position = Unit.world_position(unit, 0)
             local rotation = Quaternion.from_yaw_pitch_roll(0, 0, 0)
