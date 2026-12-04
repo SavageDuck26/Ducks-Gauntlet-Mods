@@ -69,6 +69,24 @@ Mods.hook:set_object(_G, "require", function(orig, path, ...)
                 },
             }
         end
+
+        result.on_entity_registered = function (unit)
+            local spawn_range = result.spawn_range or 30
+
+            Game.scheduler:repeat_action(5, function ()
+                if EntityAux.owned(unit) and DamageReceiverComponent.is_alive(unit) and EntityAux.is_alive_entity(unit) then
+                    local distance = QueryManager:closest_alive_player(Unit.world_position(unit, 0))
+
+                    if distance <= spawn_range then
+                        local command = {
+                            ability_name = "spawn_ghost",
+                        }
+
+                        EntityAux.queue_command_master(unit, "ability", "execute_ability", command)
+                    end
+                end
+            end)
+        end
     end
     return result
 end, MOD_NAME .. ".require", MOD_NAME)
