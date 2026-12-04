@@ -28,13 +28,14 @@ If the host uses F3 while Dead Man's Mod is enabled and the host becomes the las
 If a guest uses F3, Dead Man's Mod works correctly, but the run does not end when all players die.
 *Proposed Fix:* N/A
 
+*Bug:* Mortar Mines can explode and cause weird i-frame frame pushes and still dmg.
+*Proposed Fix:* N/A
+
 ## Mod Suggestions (no order):
 - Lich balls should be able to damage enemies as well (currently they only damage towers).
 - Add new ball effects such as Confusion, Stealth, Charm, and Slow.
 - Increase Eye Boss threat range.
 - Players able to swap in game between all 3 potion abilities.
-- When a player dies, revive them as Lazy for the next floor only, or revive them as Lazy forever.
-- When a player loots any gold on this floor he instand became lazy for this floor.
 - Add more death bosses.
 - Option to enable/disable island rooms in Knossos.
 - Option for Knossos to generate more linear room layouts.
@@ -42,6 +43,23 @@ If a guest uses F3, Dead Man's Mod works correctly, but the run does not end whe
 - Alliance mod option to keep the same enemy types throughout all realms.
 - Live kill counter for each player under the hud. (Requested by AzazeL)
 
+LazyHero Curses:
+- `Coin` Protectors cant use skull coins
+- `Lazy Gold`  Lazy cant take gold
+- `Gold` Lazy cant take gold and protectors cant take gold from dead.
+- `Broken Crown` Crown does not gives abilities to Lazy
+- `Crown` If crown on Lazy then he stop to move / If on Protector he became lazy. 
+- `Twin` x2 Lazy. 
+- `Floor` Lazy rotation.
+- `Lazy Shop` Only Lazy can use shop.
+- `Protector Shop` Only Protectors can use shop.
+- `Chicken` Cannot eat running or not running chicken.
+- `Revive` Dead protectors revives as lazy for the next floor.
+- `Dark` Endless unfair dark floor.
+- `Rooms` Rooms cannot be skipped, all Bosses and Towers must be destroyed
+- `Traps` Protectors with full health must take damage from any trap.
+- `Health` Protectors are also lazy if they are above half of their health.
+- `0 Coin` Protectors mast revive fast after they die, if the can't revive then its a fail.
 
 ## Self-Suggestions:
 - Meteors that follow player and keep dropping non-stop. (Like MeteorStorm from Super Stardust)

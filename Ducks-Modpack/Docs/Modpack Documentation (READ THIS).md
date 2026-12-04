@@ -36,6 +36,9 @@ As with all mods: use at your own risk.
 	- Poison Colosseum Stones will causes crashes at random for non-modded players that are in your lobby.
 - *DissolvingGhosts:* Makes ghosts die after 12-15 seconds from spawning to avoid them floating outside of rooms and causing long waits.
 - *EnduranceMode:* Randomizes the floor type you play each level continuously with no portals.
+- *FifthPlayer:* Allows lobbies of 5-8 players. \
+    - Only FOUR unmodded players are supported. \
+    - You should have Doppelgangers and CharacterSelect on when using this. 
 - *GraveTrappers(UI):* Enemies can spawn traps or trigger effects when they die.
 - *MeteorStorm(UI):* Enables the Firebombs in lava floors during endless mode. (Requested by Siopilos)
 - *MoreCrowns(UI):* Allows enemies to wear crowns more often. Displays the total amount of crowns picked up at the end of every level. (Requested by Siopilos and Kryptic)
