@@ -46,7 +46,7 @@ Mods.hook:set_object(_G, "require", function(orig, path, ...)
                     "???: Blue Jester needs food badly! Wait, wrong game.",
                     "???: Does anyone even read these?",
                     "???: Morak's been slacking lately if you ask me.",
-                    "???: These heros never tip when buying my items...",
+                    "???: These heroes never tip when buying my items...",
                     "???: Gonna have to sweep the halls again I guess...",
                     "???: What is this game? Some sort of Dark Legacy? Heh...",
                     "???: What are we? Some kind of Legends? Heh...",

@@ -1,65 +1,66 @@
 
 local MOD_AUTHOR = "SavageDuck26"
-local MOD_DESCRIPTION = "Remove preset boss spawn fields that fire before a room locks."
+local MOD_DESCRIPTION = "Swap pre-lock boss spawn fields for normal enemies (field kept intact)."
 
 local MOD_NAME = Mods.init_mod()
 
 local SPAWN_FIELD = "gameobjects/spawn_field/spawn_field"
 
-local BOSS_SPAWN_FIELDS = {
-    demon_heavy = true,
-    spider_queen = true,
+-- boss spawn-field unit_path -> the normal enemy it becomes. Short names; spawn_entity_with_tags
+-- resolves them through SHORT_PATHS.
+local BOSS_REPLACEMENTS = {
+    demon_heavy = "demon_melee",
+    spider_queen = "spider_warrior",
 }
 
-local function is_boss_field(unit_path)
+local function replacement_for(unit_path)
     if not unit_path then
-        return false
+        return nil
     end
 
-    if BOSS_SPAWN_FIELDS[unit_path] then
-        return true
-    end
-
-    return BOSS_SPAWN_FIELDS[unit_path:match("([^/]+)$") or ""] == true
+    return BOSS_REPLACEMENTS[unit_path] or BOSS_REPLACEMENTS[unit_path:match("([^/]+)$") or ""]
 end
 
--- Runs once per spawned block/room during level generation. Nested prefab levels are walked too
--- (the original only recurses when a layout has unit_replacements, which none ship with).
-local function cull_boss_fields(self, level)
-    local world = self.world_proxy:get_world()
+-- Deleting the field is unsafe: its flow holds the unit, and a floor teardown then calls
+-- Unit.flow_event(nil), crashing the engine. Swap the boss for a normal enemy at spawn time and
+-- leave the field and its flow intact.
+local function on_spawn_entity_with_tags(orig, params)
+    local field_unit = params and params.field_unit
 
-    local function process(lvl)
-        local doomed = {}
+    if field_unit and Unit.is_a(field_unit, SPAWN_FIELD) then
+        local replacement = replacement_for(params.unit_path)
 
-        for _, unit in ipairs(Level.units(lvl)) do
-            if Unit.is_a(unit, SPAWN_FIELD) and is_boss_field(Unit.get_data(unit, "unit_path")) then
-                doomed[#doomed + 1] = unit
-            end
-        end
+        if replacement then
+            local original = params.unit_path
 
-        for _, unit in ipairs(doomed) do
-            LevelAux.replace_unit(world, lvl, unit, nil)
-        end
+            params.unit_path = replacement
 
-        for _, sub_level in LevelAux.nested_levels_iterator(lvl) do
-            process(sub_level)
+            local result = orig(params)
+
+            params.unit_path = original
+
+            return result
         end
     end
 
-    process(level)
+    return orig(params)
 end
+
+local function attach()
+    local flow = rawget(_G, "FlowCallbacks")
+
+    if type(flow) == "table" and type(flow.spawn_entity_with_tags) == "function" then
+        Mods.hook:set_object(flow, "spawn_entity_with_tags", on_spawn_entity_with_tags, MOD_NAME .. ".FlowCallbacks.spawn_entity_with_tags", MOD_NAME)
+    end
+end
+
+attach()
 
 Mods.hook:set_object(_G, "require", function (orig, path, ...)
     local result = orig(path, ...)
 
-    if path == "lua/dungeon/dungeon_generator" then
-        Mods.hook:set_object_path("DungeonGenerator", "do_unit_replacements", function (orig2, self, level, ...)
-            local res = orig2(self, level, ...)
-
-            cull_boss_fields(self, level)
-
-            return res
-        end, MOD_NAME .. ".DungeonGenerator.do_unit_replacements", MOD_NAME)
+    if path == "lua/flow/flow_callbacks" then
+        attach()
     end
 
     return result
