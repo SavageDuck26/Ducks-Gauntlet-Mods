@@ -40,6 +40,15 @@ for _, boss in ipairs(ChaosMode.boss_list) do
     boss.label = boss.label or (boss.id:gsub("_", " "):gsub("(%a)([%w]*)", function(first, rest) return first:upper() .. rest end))
 end
 
+-- The boss ids are also their unit_paths, so this set marks the groups the sliders own.
+ChaosMode.boss_units = ChaosMode.boss_units or {}
+for _, boss in ipairs(ChaosMode.boss_list) do
+    ChaosMode.boss_units[boss.id] = true
+end
+
+-- Per-environment sub-boss units, recorded while the require hook trims the native spawner groups.
+ChaosMode.environment_subboss_units = ChaosMode.environment_subboss_units or {}
+
 local BOOLEAN_DEFAULTS = {
     enabled = true,
     prevent_backtrack_spawns = true,
@@ -149,18 +158,14 @@ local function collect_environment_groups(self)
     return groups
 end
 
--- The sub-boss units the current environment can field and the player has enabled. The engine
--- already ships one group per sub-boss (lich_01, necromancer_01, spider_queen_01, demon_heavy_01),
--- so their presence in the environment's groups is the "right environment" test.
-local function get_environment_subboss_units(self)
+-- The sub-boss units the current environment can field and the player has enabled. Their groups are
+-- pulled out of the native pool in the require hook, so the unit list is recorded there instead.
+local function get_environment_subboss_units()
+    local env_name = DungeonManager:get_current_environment_name()
     local units = {}
-    local seen = {}
 
-    for _, group in ipairs(collect_environment_groups(self)) do
-        local unit_path = group.enemy_infos[1] and group.enemy_infos[1].unit_path
-
-        if unit_path and ChaosMode.CONFIG.boss_enabled[unit_path] and not seen[unit_path] then
-            seen[unit_path] = true
+    for _, unit_path in ipairs(ChaosMode.environment_subboss_units[env_name] or {}) do
+        if ChaosMode.CONFIG.boss_enabled[unit_path] then
             units[#units + 1] = unit_path
         end
     end
@@ -283,8 +288,8 @@ local function add_stones(self, node, spawn_points, slider)
     end
 end
 
--- The slider value is the most likely count; each step away from it is a third as likely (both
--- directions, clamped to 0-10, normalised). A slider of 0 still means none.
+-- The slider is a hard ceiling: the value itself is the most likely count and each step below it
+-- is a third as likely. A slider of 0 still means none.
 local function roll_weighted_count(peak)
     peak = math.max(0, math.min(10, math.floor(tonumber(peak) or 0)))
 
@@ -295,14 +300,14 @@ local function roll_weighted_count(peak)
     local weights = {}
     local total = 0
 
-    for count = 0, 10 do
-        weights[count] = (1 / 3) ^ math.abs(count - peak)
+    for count = 0, peak do
+        weights[count] = (1 / 3) ^ (peak - count)
         total = total + weights[count]
     end
 
     local roll = math.random() * total
 
-    for count = 0, 10 do
+    for count = 0, peak do
         roll = roll - weights[count]
 
         if roll <= 0 then
@@ -315,7 +320,7 @@ end
 
 -- Drop each enabled sub-boss into the node as its own spawn points, weighted around the slider.
 local function add_subbosses(self, node, spawn_points, boss_counts)
-    for _, unit_path in ipairs(get_environment_subboss_units(self)) do
+    for _, unit_path in ipairs(get_environment_subboss_units()) do
         local count = roll_weighted_count(boss_counts[unit_path])
 
         for _ = 1, count do
@@ -387,7 +392,7 @@ local function build_hallway_extras(self)
         end
     end
 
-    for _, unit_path in ipairs(get_environment_subboss_units(self)) do
+    for _, unit_path in ipairs(get_environment_subboss_units()) do
         for _ = 1, roll_weighted_count(ChaosMode.CONFIG.boss_hallway_count[unit_path]) do
             add_hallway_extra(hallway_extras, nodes, {
                 enemy_infos = {
@@ -573,15 +578,29 @@ Mods.hook:set_object(_G, "require", function(orig, path, ...)
         -- must not be edited in place; copy the spawner groups and leave the cache as it shipped.
         if result[4] then
             local all_groups = {}
+            local subboss_units_by_env = {}
 
             for env_name, env in pairs(result[4]) do
                 local floor_types = {}
+                local subboss_units = {}
+                local subboss_seen = {}
 
                 for floor_type, groups in pairs(env.floor_type_to_groups) do
                     local cloned_groups = {}
 
-                    for i, group in ipairs(groups) do
-                        if group.is_spawner then
+                    for _, group in ipairs(groups) do
+                        local first_info = group.enemy_infos and group.enemy_infos[1]
+                        local unit_path = first_info and first_info.unit_path
+                        local is_subboss = unit_path and ChaosMode.boss_units[unit_path]
+
+                        if is_subboss then
+                            -- The sliders own sub-bosses: drop them from the native pool so a room's
+                            -- credit budget buys other enemies instead of one expensive boss.
+                            if not subboss_seen[unit_path] then
+                                subboss_seen[unit_path] = true
+                                subboss_units[#subboss_units + 1] = unit_path
+                            end
+                        elseif group.is_spawner then
                             -- table.clone copies the group's plain tables, so the cache stays pristine.
                             group = table.clone(group)
 
@@ -620,7 +639,9 @@ Mods.hook:set_object(_G, "require", function(orig, path, ...)
                             end
                         end
 
-                        cloned_groups[i] = group
+                        if not is_subboss then
+                            cloned_groups[#cloned_groups + 1] = group
+                        end
                     end
 
                     floor_types[floor_type] = cloned_groups
@@ -628,7 +649,10 @@ Mods.hook:set_object(_G, "require", function(orig, path, ...)
 
                 -- The environment table carries nothing but the group lists.
                 all_groups[env_name] = { floor_type_to_groups = floor_types }
+                subboss_units_by_env[env_name] = subboss_units
             end
+
+            ChaosMode.environment_subboss_units = subboss_units_by_env
 
             return { result[1], result[2], result[3], all_groups }
         end

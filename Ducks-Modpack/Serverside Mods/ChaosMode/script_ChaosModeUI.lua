@@ -410,7 +410,7 @@ function ChaosMode.show_config()
         {
             id = "bosses_hint",
             type = "label",
-            text = "Hallway sliders are per-floor totals, room sliders per room; each step away is a third as likely.",
+            text = "Room sliders are the max per room, hallway sliders the max per floor; lower counts are rarer.",
             font_size = 13,
             color = "white",
             position = {"center", "top + 306"},
