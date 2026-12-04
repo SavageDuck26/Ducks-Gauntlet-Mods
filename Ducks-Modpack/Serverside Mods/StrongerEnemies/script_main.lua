@@ -324,78 +324,11 @@ end, MOD_NAME .. ".append_caster", MOD_NAME)
 
 -- Owned units run every cast through AbilityComponent.command_master, engine-driven chains
 -- included, so dropping a guarded cast here covers them all.
---
--- The same hook traces the casts this mod starts: the heartbeat in freeze_heartbeat.txt names the
--- frame a freeze happened on, this names the ability that was being cast, which is what a spin in
--- the engine's aim math needs to be pinned on.
-StrongerEnemies.traced_casts = StrongerEnemies.traced_casts or {
-    ["storm_bomb"] = true,
-    ["sinister_orb"] = true,
-    ["sinister_orb_hover"] = true,
-    ["orb_of_winter_hover"] = true,
-    ["lightning_shield"] = true,
-    ["mortar_shot"] = true,
-    ["gas_projectile"] = true,
-}
-
--- Positions in the trace: the freeze loop is a "retry until the direction is far enough from a
--- reference vector" test, so a NaN on either side is what has to be visible in the file.
-local function fmt_position(position)
-    if position == nil then
-        return "nil"
-    end
-
-    local x, y, z = position.x, position.y, position.z
-
-    if type(x) == "number" and type(y) == "number" and type(z) == "number" then
-        return string.format("(%.2f,%.2f,%.2f)", x, y, z)
-    end
-
-    return "?"
-end
-
-StrongerEnemies.trace_cast = function (unit, ability_name, data)
-    local duckmode = rawget(_G, "Duckmode")
-
-    if type(duckmode) ~= "table" or type(duckmode.trace) ~= "function" then
-        return
-    end
-
-    -- type() is replaced in this build (foundation/lua/base/patches.lua), so a Vector3 is not "table"
-    -- here; test the fields instead of the type name, or every cast reads as "unit".
-    local has_position = type(data) == "table" and data.target_position ~= nil
-    local has_unit = type(data) == "table" and data.target_unit ~= nil
-    local target_kind = has_position and "position" or (has_unit and "unit" or "no-target")
-    local caster_position = Unit.world_position(unit, 0)
-
-    duckmode.trace(string.format("%d %s caster=%s pos=%s finite=%s target=%s %s", os.time(),
-        tostring(ability_name), tostring(Unit.get_data(unit, "unit_path")), fmt_position(caster_position),
-        tostring(StrongerEnemies.is_finite_position(caster_position)),
-        fmt_position(has_position and data.target_position or nil), target_kind), "freeze_casts")
-end
-
--- A cast that was not queued is logged next to the ones that were: it is the interesting half.
-StrongerEnemies.trace_skip = function (ability_name, unit, reason)
-    local duckmode = rawget(_G, "Duckmode")
-
-    if type(duckmode) ~= "table" or type(duckmode.trace) ~= "function" then
-        return
-    end
-
-    duckmode.trace(string.format("%d skipped %s caster=%s pos=%s (%s)", os.time(), tostring(ability_name),
-        tostring(Unit.get_data(unit, "unit_path")), fmt_position(Unit.world_position(unit, 0)),
-        tostring(reason or "no usable target")), "freeze_casts")
-end
-
 Mods.hook:set_object_path("AbilityComponent", "command_master", function(orig, self, unit, context, command_name, data)
     local ability_name = type(data) == "table" and data.ability_name
 
     if ability_name then
         local settings_path = data.settings_path or Unit.get_data(unit, "settings_path")
-
-        if StrongerEnemies.traced_casts[ability_name] then
-            StrongerEnemies.trace_cast(unit, ability_name, data)
-        end
 
         if StrongerEnemies.is_guarded_ability(settings_path, ability_name) and not StrongerEnemies.can_execute_ability(unit) then
             log_message("WARN", "Dropped " .. ability_name .. ": all ability ids are in use")

@@ -26,9 +26,6 @@ Mods.hook:set_object(_G, "require", function (orig, path, ...)
                     -- The engine's aim math can spin forever on a NaN direction; a caster with no
                     -- finite position is one way to feed it one.
                     if not StrongerEnemies.is_finite_position(Unit.world_position(caster_unit, 0)) then
-                        StrongerEnemies.trace_skip("orb_of_winter_hover", caster_unit,
-                            "caster position not finite")
-
                         return
                     end
 

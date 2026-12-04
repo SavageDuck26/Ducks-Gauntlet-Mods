@@ -20,8 +20,6 @@ local function cast_gas_projectile(event)
     -- The engine's aim math can spin forever on a NaN direction, and a caster with no finite position
     -- is one way to feed it one. No position, no cast.
     if not StrongerEnemies.is_finite_position(Unit.world_position(caster_unit, 0)) then
-        StrongerEnemies.trace_skip("gas_projectile", caster_unit, "caster position not finite")
-
         return
     end
 

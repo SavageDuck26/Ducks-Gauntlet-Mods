@@ -19,8 +19,6 @@ local function cast_storm_bomb(source, fallback_unit)
     -- The engine's aim math can spin forever on a NaN direction, and a caster with no finite position
     -- is one way to feed it one. No position, no cast.
     if not StrongerEnemies.is_finite_position(Unit.world_position(caster_unit, 0)) then
-        StrongerEnemies.trace_skip("storm_bomb", caster_unit, "caster position not finite")
-
         return
     end
 
