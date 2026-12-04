@@ -45,7 +45,7 @@ As with all mods: use at your own risk.
 - *NoGhosts:* Removes ghosts spawning from the game and replaces them with skeletons. 
 - *RandomUrns(UI):* Changes props to drop things from a loot table instead that you can edit in the UI.
 - *SkullcoinScarcity:* Makes earning a Skullcoin 4x harder. (Made at the request of Siopilos)
-- *StrongerEnemies:* Gives enemies abilities from different things in the game, making them much more difficult to defeat.
+- *StrongerEnemies(UI):* Gives enemies abilities from different things in the game, making them much more difficult to defeat.
 - *Summoners(UI):* Gives enemies the ability to summon other enemies. \
     - Crypt Priest summons: Skeleton Warrior, Necromancer. \
     - Crypt Skeleton Commander summons: Lich (Where arrow lands). \
@@ -54,9 +54,9 @@ As with all mods: use at your own risk.
     - Lava Cultist Zealot summon: Demon Melee (On death). 
 
 **Trials Mods:**
-- *DeadMansHand:* Removes the ability to revive using Skullcoins. (Made for Gauntlet Trials at the request of Siopilos)
-- *Peacemonger:* Notifies failure of the Peacemonger trial when more than one kill is achieved per level. (Made for Gauntlet Trials at the request of Siopilos)
-- *TheLaziestHero:* Restricts all actions except movement unless wearing a crown. (Made for Gauntlet Trials at the request of Siopilos)
+- *DeadMansHand(UI):* Removes the ability to revive using Skullcoins. (Made for Gauntlet Trials at the request of Siopilos)
+- *Peacemonger(UI):* Notifies failure of the Peacemonger trial when more than one kill is achieved per level. (Made for Gauntlet Trials at the request of Siopilos)
+- *TheLaziestHero(UI):* Restricts all actions except movement unless wearing a crown. (Made for Gauntlet Trials at the request of Siopilos)
 
 **Other:**
 - Stats folder. (Requested by The Birdy from Nowhere)

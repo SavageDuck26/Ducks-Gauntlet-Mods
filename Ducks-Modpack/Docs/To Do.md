@@ -1,7 +1,4 @@
 ## Known Bugs (no order):
-*Bug:* Pots cooldown + RandomLoadout do not display cooldown visuals correctly. (Reported by Siopilos) \
-*Proposed Fix:* N/A
-
 *Bug:* Enemy ignore bug: Sometimes enemies ignore certain players. Happens when using Doppelgangers, if a player is the “second doppelganger” they become invisible to the host. \
 *Proposed Fix:* Overhaul entire system, too many bugs present. Assign unique IDs?
 
@@ -41,7 +38,7 @@ If a guest uses F3, Dead Man's Mod works correctly, but the run does not end whe
 - Option for Knossos to generate more linear room layouts.
 - Option to turn all pots on a map into Gold Pots.
 - Alliance mod option to keep the same enemy types throughout all realms.
-- Live kill counter for each player under the hud. (Requested by AzazeL)
+- Live kill counter for each player in the hud. (Requested by AzazeL)
 
 LazyHero Curses:
 - `Coin` Protectors cant use skull coins
@@ -65,5 +62,4 @@ LazyHero Curses:
 - Meteors that follow player and keep dropping non-stop. (Like MeteorStorm from Super Stardust)
 
 ## Outside Modding: 
-- Custom levels: Caves level that spirals downwards to unlock a massive elevator in the middle that brings to surface where a boss is?
-- ^^^^^^^^^^^^^ Hallways and Encounters for Endless first. Hallway is working, encounter is harder with extra -Z axis changes for under floor level.
+- Hallways and Encounters for Endless first. Hallway is working, encounter is harder with extra -Z axis changes for under floor level.
