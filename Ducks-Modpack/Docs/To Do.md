@@ -51,6 +51,13 @@ LazyHero Curses:
 - `Traps` Protectors with full health must take damage from any trap.
 - `Health` Protectors are also lazy if they are above half of their health.
 - `0 Coin` Protectors mast revive fast after they die, if the can't revive then its a fail.
+- Lazy dies when pick up any gold.
+- Protector became lazy for this floor when they pick up any gold.
+- Protector cant use vendor.
+- If crown on Protector then he stop to moves
+- Floor Lazy rotation per hero.
+- Dead protectors revives as lazy for the next floor. (necro revive pot cancel this curse)
+- Protectors are lazy when their health is 100%.
 
 ## Self-Suggestions:
 - Meteors that follow player and keep dropping non-stop. (Like MeteorStorm from Super Stardust)
