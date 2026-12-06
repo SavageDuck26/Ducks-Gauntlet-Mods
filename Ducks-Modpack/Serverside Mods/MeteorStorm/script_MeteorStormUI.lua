@@ -9,152 +9,113 @@ local MOD_DESCRIPTION = "MeteorStorm UI"
 
 local MOD_NAME = "MeteorStormUI"
 
--- Ensure MeteorStorm namespace exists
 MeteorStorm = MeteorStorm or {}
-
--- Initialize default settings if not already set by main script
-MeteorStorm.CONFIG = MeteorStorm.CONFIG or { difficulty = "Medium", friendly_fire = true, enabled = true }
-
--- MeteorStorm configuration data
-local METEORSTORM_SETTINGS = {
-    difficulties = {"Easy", "Medium", "Hard", "Impossible", "Hell"},
-    current_difficulty_index = 2, -- Medium by default
-    friendly_fire = true,
-    enabled = true,
-    descriptions = {
-        Easy = "I'm too young to die! - Half intensity meteors",
-        Medium = "Big fan of classics huh? - Normal intensity meteors", 
-        Hard = "A little spice can be nice - Double intensity meteors",
-        Impossible = "Someone's got a death wish - Quadruple intensity meteors",
-        Hell = "I'm a big fan of whatever's wrong with you - Octuple intensity meteors"
-    }
-}
 
 -- Local variable for current overlay widget
 local current_overlay_widget = nil
 
--- Initialize current settings from MeteorStorm namespace
-local current_difficulty = MeteorStorm.CONFIG.difficulty
-local current_friendly_fire = MeteorStorm.CONFIG.friendly_fire
-local current_enabled = MeteorStorm.CONFIG.enabled
-METEORSTORM_SETTINGS.friendly_fire = current_friendly_fire
-METEORSTORM_SETTINGS.enabled = current_enabled
-
--- Find current difficulty index
-for i, difficulty in ipairs(METEORSTORM_SETTINGS.difficulties) do
-    if difficulty == current_difficulty then
-        METEORSTORM_SETTINGS.current_difficulty_index = i
-        break
-    end
-end
-
--- Get current difficulty setting
-local function get_current_meteorstorm_difficulty()
-    return METEORSTORM_SETTINGS.difficulties[METEORSTORM_SETTINGS.current_difficulty_index]
-end
-
--- Function to sync from config structure (used when loading from JSON)
+-- The base script owns the clamps and defaults; an import or preset load just re-derives from CONFIG
 function MeteorStorm.load_config()
-    -- Update internal METEORSTORM_SETTINGS from MeteorStorm namespace
-    METEORSTORM_SETTINGS.friendly_fire = MeteorStorm.CONFIG.friendly_fire
-    METEORSTORM_SETTINGS.enabled = (MeteorStorm.CONFIG.enabled == nil) and true or MeteorStorm.CONFIG.enabled
-    
-    -- Find and set difficulty index
-    for i, difficulty in ipairs(METEORSTORM_SETTINGS.difficulties) do
-        if difficulty == MeteorStorm.CONFIG.difficulty then
-            METEORSTORM_SETTINGS.current_difficulty_index = i
-            break
-        end
-    end
-    
-    -- Apply the settings
-    apply_meteorstorm_setting()
+    MeteorStorm.normalize_config()
 end
 
 -- Legacy alias for backwards compatibility
 update_meteorstorm_from_config = MeteorStorm.load_config
 
--- Apply MeteorStorm settings
-function apply_meteorstorm_setting()
-    local difficulty = get_current_meteorstorm_difficulty()
-    local friendly_fire = METEORSTORM_SETTINGS.friendly_fire
-    local enabled = METEORSTORM_SETTINGS.enabled
-        
-    -- Update MeteorStorm namespace
-    MeteorStorm.CONFIG.difficulty = difficulty
-    MeteorStorm.CONFIG.friendly_fire = friendly_fire
-    MeteorStorm.CONFIG.enabled = enabled
-end
-
 -- Handle enabled toggle with auto-apply
 function toggle_meteorstorm_enabled()
-    METEORSTORM_SETTINGS.enabled = not METEORSTORM_SETTINGS.enabled
-    
-    -- Auto-apply the setting immediately
-    apply_meteorstorm_setting()
-    
-    -- Update checkbox display
+    MeteorStorm.CONFIG.enabled = not MeteorStorm.CONFIG.enabled
+
     if current_overlay_widget then
         local checkbox_widget = current_overlay_widget:get("enabled_checkbox")
         if checkbox_widget then
-            checkbox_widget:set_checked(METEORSTORM_SETTINGS.enabled)
-        end
-    end
-end
-
--- Handle difficulty selection with auto-apply
-function select_meteorstorm_difficulty(index)
-    if index >= 1 and index <= #METEORSTORM_SETTINGS.difficulties then
-        METEORSTORM_SETTINGS.current_difficulty_index = index
-        local new_difficulty = get_current_meteorstorm_difficulty()
-        
-        -- Auto-apply the setting immediately
-        apply_meteorstorm_setting()
-        
-        -- Update the radio buttons visual state
-        update_meteorstorm_radio_buttons()
-        
-        -- Update description display
-        if current_overlay_widget then
-            local description_widget = current_overlay_widget:get("meteorstorm_description")
-            if description_widget then
-                description_widget:set_text(METEORSTORM_SETTINGS.descriptions[new_difficulty])
-            end
-        end
-    end
-end
-
--- Function to update radio button appearance
-function update_meteorstorm_radio_buttons()
-    if not current_overlay_widget then
-        return
-    end
-    
-    -- Update radiobutton states
-    local radiobutton_ids = {"meteorstorm_easy", "meteorstorm_medium", "meteorstorm_hard", "meteorstorm_impossible", "meteorstorm_hell"}
-    
-    for i, id in ipairs(radiobutton_ids) do
-        local widget = current_overlay_widget:get(id)
-        if widget then
-            widget:set_checked(i == METEORSTORM_SETTINGS.current_difficulty_index)
+            checkbox_widget:set_checked(MeteorStorm.CONFIG.enabled)
         end
     end
 end
 
 -- Handle friendly fire toggle with auto-apply
 function toggle_meteorstorm_friendly_fire()
-    METEORSTORM_SETTINGS.friendly_fire = not METEORSTORM_SETTINGS.friendly_fire
-    
-    -- Auto-apply the setting immediately
-    apply_meteorstorm_setting()
-    
-    -- Update checkbox display
+    MeteorStorm.CONFIG.friendly_fire = not MeteorStorm.CONFIG.friendly_fire
+
     if current_overlay_widget then
         local checkbox_widget = current_overlay_widget:get("friendly_fire_checkbox")
         if checkbox_widget then
-            checkbox_widget:set_checked(METEORSTORM_SETTINGS.friendly_fire)
+            checkbox_widget:set_checked(MeteorStorm.CONFIG.friendly_fire)
         end
     end
+end
+
+-- Handle follow player toggle with auto-apply
+function toggle_meteorstorm_follow_player()
+    MeteorStorm.CONFIG.follow_player = not MeteorStorm.CONFIG.follow_player
+
+    if current_overlay_widget then
+        local checkbox_widget = current_overlay_widget:get("follow_player_checkbox")
+        if checkbox_widget then
+            checkbox_widget:set_checked(MeteorStorm.CONFIG.follow_player)
+        end
+    end
+end
+
+
+local SLIDER_FORMATS = {
+    cooldown = "%.1fs",
+    start_delay = "%.1fs",
+    ramp_time = "%.0fs",
+    blast_radius = "%.2f",
+}
+
+-- One title, slider and live readout per tunable
+local function create_slider_row(key, title, y_pos)
+    local limits = MeteorStorm.LIMITS[key]
+    local format = SLIDER_FORMATS[key]
+
+    return {
+        layout = "horizontal",
+        spacing = 12,
+        type = "container",
+        position = {"center", y_pos},
+        children = {
+            {
+                text_align = "left",
+                type = "label",
+                text = title,
+                font_size = 20,
+                color = "yellow",
+                size = {210, 45}
+            },
+            {
+                id = key .. "_slider",
+                type = "slider",
+                inherit = "slider",
+                min = limits.min,
+                max = limits.max,
+                step = limits.step,
+                value = MeteorStorm.CONFIG[key],
+                size = {300, 45},
+                on = {
+                    changed = function(widget, value)
+                        MeteorStorm.set_option(key, value)
+
+                        local readout = current_overlay_widget and current_overlay_widget:get(key .. "_value")
+                        if readout then
+                            readout:set_text(string.format(format, MeteorStorm.CONFIG[key]))
+                        end
+                    end
+                }
+            },
+            {
+                id = key .. "_value",
+                type = "label",
+                text = string.format(format, MeteorStorm.CONFIG[key]),
+                font_size = 20,
+                color = "white",
+                size = {90, 45},
+                text_align = "left"
+            }
+        }
+    }
 end
 
 -- Function to create MeteorStorm config overlay UI definition
@@ -179,7 +140,7 @@ local function create_meteorstorm_config_overlay_ui()
             {
                 bg_img = "menu_standard_background_stone",
                 position = {"center", "center"},
-                size = {720, 400},
+                size = {720, 470},
                 type = "container",
                 children = {
                     -- Enabled checkbox (top left)
@@ -190,7 +151,7 @@ local function create_meteorstorm_config_overlay_ui()
                         position = {"left + 20", "top + 20"},
                         children = {
                             {
-                                checked = METEORSTORM_SETTINGS.enabled,
+                                checked = MeteorStorm.CONFIG.enabled,
                                 id = "enabled_checkbox",
                                 type = "checkbox",
                                 text = "Enabled",
@@ -218,100 +179,31 @@ local function create_meteorstorm_config_overlay_ui()
                     {
                         id = "meteorstorm_instructions",
                         type = "label",
-                        text = "Select meteor storm difficulty:",
-                        font_size = 20,
+                        text = "Cooldown is the gap between meteors once the storm is at full intensity.",
+                        font_size = 18,
                         color = "white",
-                        position = {"center", "top + 80"},
+                        position = {"center", "top + 75"},
                         text_align = "center"
                     },
-                    -- Difficulty radio button group
                     {
-                        layout = "horizontal",
-                        spacing = 12,
-                        type = "container",
-                        position = {"center", "top + 130"},
-                        children = {
-                            {
-                                text_align = "left",
-                                type = "label",
-                                text = "Difficulty:",
-                                font_size = 20,
-                                color = "white",
-                                size = {80, 50}
-                            },
-                            {
-                                checked = (METEORSTORM_SETTINGS.current_difficulty_index == 1),
-                                id = "meteorstorm_easy",
-                                type = "radiobutton",
-                                text = "Easy",
-                                size = {90, 50},
-                                font_size = 18,
-                                on = {
-                                    clicked = function()
-                                        select_meteorstorm_difficulty(1)
-                                    end
-                                }
-                            },
-                            {
-                                checked = (METEORSTORM_SETTINGS.current_difficulty_index == 2),
-                                id = "meteorstorm_medium",
-                                type = "radiobutton", 
-                                text = "Medium",
-                                size = {100, 50},
-                                font_size = 18,
-                                on = {
-                                    clicked = function()
-                                        select_meteorstorm_difficulty(2)
-                                    end
-                                }
-                            },
-                            {
-                                checked = (METEORSTORM_SETTINGS.current_difficulty_index == 3),
-                                id = "meteorstorm_hard",
-                                type = "radiobutton",
-                                text = "Hard",
-                                size = {90, 50},
-                                font_size = 18,
-                                on = {
-                                    clicked = function()
-                                        select_meteorstorm_difficulty(3)
-                                    end
-                                }
-                            },
-                            {
-                                checked = (METEORSTORM_SETTINGS.current_difficulty_index == 4),
-                                id = "meteorstorm_impossible",
-                                type = "radiobutton",
-                                text = "Impossible",
-                                size = {120, 50},
-                                font_size = 18,
-                                on = {
-                                    clicked = function()
-                                        select_meteorstorm_difficulty(4)
-                                    end
-                                }
-                            },
-                            {
-                                checked = (METEORSTORM_SETTINGS.current_difficulty_index == 5),
-                                id = "meteorstorm_hell",
-                                type = "radiobutton",
-                                text = "Hell",
-                                size = {85, 50},
-                                font_size = 18,
-                                on = {
-                                    clicked = function()
-                                        select_meteorstorm_difficulty(5)
-                                    end
-                                }
-                            }
-                        }
+                        id = "meteorstorm_instructions_2",
+                        type = "label",
+                        text = "Start Delay is added on the floor's first seconds and fades out over Ramp-Up Time.",
+                        font_size = 18,
+                        color = "white",
+                        position = {"center", "top + 98"},
+                        text_align = "center"
                     },
-                    -- Friendly Fire checkbox (compact layout)
+                    create_slider_row("cooldown", "Meteor Cooldown:", "top + 135"),
+                    create_slider_row("start_delay", "Start Delay:", "top + 185"),
+                    create_slider_row("ramp_time", "Ramp-Up Time:", "top + 235"),
+                    create_slider_row("blast_radius", "Blast Radius:", "top + 285"),
+                    -- Friendly Fire and Follows Player checkboxes (one row)
                     {
                         layout = "horizontal",
-                        spacing = 10,
+                        spacing = 14,
                         type = "container",
-                        position = {"center", "top + 240"},
+                        position = {"center", "top + 340"},
                         children = {
                             {
                                 text_align = "left",
@@ -322,7 +214,7 @@ local function create_meteorstorm_config_overlay_ui()
                                 size = {120, 40}
                             },
                             {
-                                checked = METEORSTORM_SETTINGS.friendly_fire,
+                                checked = MeteorStorm.CONFIG.friendly_fire,
                                 id = "friendly_fire_checkbox",
                                 type = "checkbox",
                                 text = "Enabled",
@@ -333,18 +225,29 @@ local function create_meteorstorm_config_overlay_ui()
                                         toggle_meteorstorm_friendly_fire()
                                     end
                                 }
+                            },
+                            {
+                                text_align = "left",
+                                type = "label",
+                                text = "Follows Player:",
+                                font_size = 18,
+                                color = "white",
+                                size = {135, 40}
+                            },
+                            {
+                                checked = MeteorStorm.CONFIG.follow_player,
+                                id = "follow_player_checkbox",
+                                type = "checkbox",
+                                text = "Enabled",
+                                size = {100, 40},
+                                font_size = 16,
+                                on = {
+                                    clicked = function()
+                                        toggle_meteorstorm_follow_player()
+                                    end
+                                }
                             }
                         }
-                    },
-                    -- Description text
-                    {
-                        id = "meteorstorm_description",
-                        type = "label",
-                        text = METEORSTORM_SETTINGS.descriptions[get_current_meteorstorm_difficulty()],
-                        font_size = 22,
-                        color = "white",
-                        position = {"center", "top + 200"},
-                        text_align = "center"
                     },
                     -- Back button
                     {
@@ -353,7 +256,7 @@ local function create_meteorstorm_config_overlay_ui()
                         text = "Back",
                         font_size = 20,
                         color = "white",
-                        position = {"center", "top + 300"},
+                        position = {"center", "top + 390"},
                         size = {180, 50},
                         style = "button_standard",
                         on = {
@@ -389,8 +292,6 @@ function MeteorStorm.hide_config()
         
     GUI:remove_modal_widget(current_overlay_widget)
     
-    current_overlay_widget:destroy()
+    GUI:destroy_widget(current_overlay_widget)
     current_overlay_widget = nil
 end
-
-apply_meteorstorm_setting()
