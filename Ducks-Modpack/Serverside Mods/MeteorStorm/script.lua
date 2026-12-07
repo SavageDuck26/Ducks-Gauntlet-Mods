@@ -200,7 +200,9 @@ local function drop_meteor()
 	EntityAux.command_master_immediately(meteor, "ability", "execute_ability", TempTableFactory:get_map("ability_name", "firebomb_start"))
 
 	Game.scheduler:delay_action(MeteorStorm.strike_time + 1, function()
-		entity_spawner:despawn_entity(meteor)
+		if Unit.alive(meteor) then
+			entity_spawner:despawn_entity(meteor)
+		end
 	end)
 end
 
