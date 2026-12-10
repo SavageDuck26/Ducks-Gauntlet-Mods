@@ -23,6 +23,7 @@ If a guest uses F3, Dead Man's Mod works correctly, but the run does not end whe
 *Proposed Fix:* N/A
 
 ## Mod Suggestions (no order):
+- UI for Endurance, pick which floors in pool. 
 - Lich balls should be able to damage enemies as well (currently they only damage towers).
 - Add new ball effects such as Confusion, Stealth, Charm, and Slow.
 - Increase Eye Boss threat range.
