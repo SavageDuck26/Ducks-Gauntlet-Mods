@@ -7,7 +7,6 @@ local MOD_NAME, log_message = Mods.init_mod()
 AddUtility = AddUtility or {}
 AddUtility._shared = AddUtility._shared or {}
 
--- Shared state between mods, so a cross-mod signal is not another global.
 AddUtility.post = function(key, value)
     AddUtility._shared[key] = value
 
@@ -18,15 +17,17 @@ AddUtility.get = function(key)
     return AddUtility._shared[key]
 end
 
--- The loader has no handshake, and every peer->host channel is traffic a vanilla board sends too, so
+-- The loader has no handshake, and every peer -> host channel is traffic a vanilla board sends too, so
 -- a board flags itself in Steam lobby member data and every board reads what it finds.
 local MEMBER_KEY = "ducks_mods"
+local DOPPELGANGERS_KEY = "ducks_doppelgangers"
 local REQUESTER_KEY = "drop_in_requester"
 
 -- Member data lands a frame or two after the member does; rescan briefly, then stop.
 local MEMBER_DATA_SCANS = 60
 
 AddUtility.modded_peers = {}
+AddUtility.doppelgangers_peers = {}
 
 local tracked_lobby
 local tracked_members
@@ -46,10 +47,17 @@ AddUtility.track_peers = function(lobby)
         tracked_members = nil
         scans_left = 0
         AddUtility.modded_peers = {}
+        AddUtility.doppelgangers_peers = {}
 
         -- NetworkLobby.update re-pushes pending member data until the lobby echoes it, so one write
         -- per lobby is enough.
         lobby:set_member_data(MEMBER_KEY, "1")
+
+        -- FifthPlayer seats a 6th-8th player only for a board that can render a twin, so a board that
+        -- runs Doppelgangers (the namespace its script_main sets at load) says so separately.
+        if rawget(_G, "Doppelgangers") ~= nil then
+            lobby:set_member_data(DOPPELGANGERS_KEY, "1")
+        end
     end
 
     local members = lobby:members()
@@ -69,10 +77,10 @@ AddUtility.track_peers = function(lobby)
 
     for _, peer_id in ipairs(members) do
         AddUtility.modded_peers[peer_id] = lobby:member_data(peer_id, MEMBER_KEY) ~= nil
+        AddUtility.doppelgangers_peers[peer_id] = lobby:member_data(peer_id, DOPPELGANGERS_KEY) ~= nil
     end
 end
 
--- true / false (listed in the lobby without the flag) / nil (no answer: keep the engine's behaviour).
 AddUtility.peer_runs_mod = function(peer_id)
     if peer_id == nil then
         return nil
@@ -83,6 +91,18 @@ AddUtility.peer_runs_mod = function(peer_id)
     end
 
     return AddUtility.modded_peers[peer_id]
+end
+
+AddUtility.peer_runs_doppelgangers = function(peer_id)
+    if peer_id == nil then
+        return nil
+    end
+
+    if peer_id == Network.peer_id() then
+        return rawget(_G, "Doppelgangers") ~= nil
+    end
+
+    return AddUtility.doppelgangers_peers[peer_id]
 end
 
 -- is_avatar_type_in_use gets the hero, not the peer (game_server.lua:775), so remember who asked. A

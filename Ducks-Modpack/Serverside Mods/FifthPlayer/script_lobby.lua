@@ -5,7 +5,10 @@
 --   A 5th player has no lobby panel: TeamPreview has four authored positions, and LobbyLogic kicks a
 --   peer it cannot seat (lobby_logic.lua:237-244, :377-392). Answer that kick while the party has
 --   room so the peer stays and drops in; the engine's kick stands when it is really full. A public
---   listing advertises at most 3 taken slots below the 8 cap, because a vanilla browser caps at 4.
+--   listing advertises at most 3 taken slots below the 8 cap, because a vanilla browser caps at 4,
+--   so quick join fills the mod's default five; past five it advertises the truth and stops being
+--   listed. A 6th-8th player is a second duplicate hero, which only Doppelgangers can seat, so those
+--   slots are kept for boards that run it.
 -- =================================================================================================
 
 local MOD_NAME, _ = Mods.init_mod()
@@ -34,10 +37,9 @@ local function is_host()
     return type(lobby) == "table" and type(lobby.is_server) == "function" and lobby:is_server() == true
 end
 
--- A 5th peer has no lobby panel, and both join paths answer that with LobbyLogic.kick
--- ("full_no_slots") -- lobby_logic.lua:237-244 and :377-392. Answering it keeps the peer for a
--- drop-in; the engine's kick stands when the party is really full.
+
 local VANILLA_QUICK_JOIN_LIMIT = 3
+
 
 local function advertised_count(count)
     if type(count) ~= "number" then
@@ -45,9 +47,9 @@ local function advertised_count(count)
     end
 
     local fifth_player = rawget(_G, "FifthPlayer")
-    local slots = type(fifth_player) == "table" and fifth_player.SLOTS or 8
+    local default_slots = type(fifth_player) == "table" and fifth_player.DEFAULT_SLOTS or 5
 
-    if count >= slots then
+    if count >= default_slots then
         return count
     end
 
@@ -88,6 +90,28 @@ Mods.hook:set_object_path("ScreenLobby", "can_user_join", function(orig, self, p
 end, MOD_NAME .. ".ScreenLobby.can_user_join", MOD_NAME)
 
 -- Both join paths kick through here; answering "full_no_slots" keeps a panel-less peer.
+-- A second duplicate hero needs Doppelgangers on the joining board, so the engine's kick stands for
+-- the 6th-8th unless that board answered the lobby flag; before five players everyone is kept.
+local function party_at_default()
+    local manager = rawget(_G, "PartyLeadManager")
+    local fifth_player = rawget(_G, "FifthPlayer")
+    local default_slots = type(fifth_player) == "table" and fifth_player.DEFAULT_SLOTS or 5
+
+    if type(manager) ~= "table" or type(manager.get_players_count) ~= "function"
+        or type(manager.party_data) ~= "table" then
+        return false
+    end
+
+    return (manager:get_players_count() or 0) >= default_slots
+end
+
+local function twins_board(peer_id)
+    local add_utility = rawget(_G, "AddUtility")
+
+    return type(add_utility) == "table" and type(add_utility.peer_runs_doppelgangers) == "function"
+        and add_utility.peer_runs_doppelgangers(peer_id) == true
+end
+
 Mods.hook:set_object_path("LobbyLogic", "kick", function(orig, self, peer_id, reason, ...)
     if not is_host() or reason ~= "full_no_slots" then
         return orig(self, peer_id, reason, ...)
@@ -96,7 +120,7 @@ Mods.hook:set_object_path("LobbyLogic", "kick", function(orig, self, peer_id, re
     local fifth_player = rawget(_G, "FifthPlayer")
 
     if type(fifth_player) == "table" and type(fifth_player.has_party_room) == "function"
-        and fifth_player.has_party_room() then
+        and fifth_player.has_party_room() and (not party_at_default() or twins_board(peer_id)) then
         log("lobby has no panel for peer %s; keeping them connected as a drop-in", tostring(peer_id))
 
         return

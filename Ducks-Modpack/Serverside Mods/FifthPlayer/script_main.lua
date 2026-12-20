@@ -14,7 +14,7 @@
 --   to the player running the mod, who re-drops each floor (game_server.lua:233-241).
 -- =================================================================================================
 
-local MOD_VERSION = "2.5.1"
+local MOD_VERSION = "2.5.2"
 
 local MOD_NAME, _ = Mods.init_mod()
 

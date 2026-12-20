@@ -148,6 +148,47 @@ Mods.hook:set_object_path("PartyLeadManager", "get_player_index", function(orig,
     return virtual_slots[player_go_id]
 end, MOD_NAME .. ".PartyLeadManager.get_player_index", MOD_NAME)
 
+-- get_players has one reader: GameServer.friend_position, the anchor every revive and drop-in spawn
+-- resolves against (game_server.lua:451-494). It scans that array alone, so while the host sits in a
+-- virtual slot the array cannot name a living friend: after the party walks into a locked room the
+-- revive falls through to the stale last_ground_position and spawns behind the door. Hand the scan
+-- the virtual players too, in slot order so the same friend wins on the host every time.
+Mods.hook:set_object_path("PartyLeadManager", "get_players", function(orig, self, ...)
+    local players = orig(self, ...)
+    local manager = rawget(_G, "PlayerManager")
+
+    if not is_host() or type(players) ~= "table" or type(manager) ~= "table"
+        or type(manager.get_player_info) ~= "function" then
+        return players
+    end
+
+    local by_slot = {}
+
+    for go_id, slot in pairs(virtual_slots) do
+        if manager:get_player_info(go_id) then
+            by_slot[slot] = go_id
+        end
+    end
+
+    if next(by_slot) == nil then
+        return players
+    end
+
+    local all = {}
+
+    for i = 1, #players do
+        all[i] = players[i]
+    end
+
+    for slot = FIRST_VIRTUAL_SLOT, SLOTS do
+        if by_slot[slot] then
+            all[#all + 1] = by_slot[slot]
+        end
+    end
+
+    return all
+end, MOD_NAME .. ".PartyLeadManager.get_players", MOD_NAME)
+
 -- The mod user's own player, if it currently holds one of the engine's four slots.
 local function local_player_in_party(self)
     local manager = rawget(_G, "PlayerManager")
