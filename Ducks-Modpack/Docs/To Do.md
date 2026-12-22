@@ -22,6 +22,14 @@ If a guest uses F3, Dead Man's Mod works correctly, but the run does not end whe
 *Bug:* Mortar Mines can explode and cause weird i-frame frame pushes and still dmg.
 *Proposed Fix:* N/A
 
+*Bug:* Doppelgangers:
+Doppelgangers only crashes for players without the loader if the twins share the same cape or if one of them has the Helldivers cape. \
+Doppelgangers shares gold between twins after the game ends, while in the lobby. This is only a visual bug. If a twin restarts the game and rejoins a lobby, their gold returns to the amount they had before using Doppelgangers. 
+*Proposed Fix:* N/A
+
+*Bug:* Character Selection mod does not allow you to save your last portal. However, if you start a game, use F3, and then end the game,you start game and you can save your portal and a 5th player can also join.
+*Proposed Fix:* N/A
+
 ## Mod Suggestions (no order):
 - UI for Endurance, pick which floors in pool. 
 - Lich balls should be able to damage enemies as well (currently they only damage towers).
