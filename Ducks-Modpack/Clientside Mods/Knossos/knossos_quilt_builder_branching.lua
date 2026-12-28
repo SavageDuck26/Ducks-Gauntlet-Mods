@@ -101,11 +101,10 @@ Knossos.BRANCH_DEFAULTS = {
     interconnect_enabled            = true,  -- Master toggle for linking branch endpoints together
     interconnect_dead_end_chance    = 0.5,   -- Chance (0-1) a branch endpoint simply stays a dead end
     interconnect_max_total          = 4,     -- Max interconnections created per quilt
-    interconnect_max_attempts       = 25,    -- Safety cap on connector attempts per quilt
+    interconnect_max_attempts       = 25,    -- Safety cap on corridor attempts per quilt (each one a route a corridor can walk)
     interconnect_max_distance       = 10,    -- Max tile gap between rooms for a connection to be attempted
     interconnect_min_distance       = 2,     -- Min tile gap (avoids joining walls that already touch)
     interconnect_max_length         = 18,    -- Max tiles in a single connecting corridor
-    interconnect_room_chance        = 0.35,  -- Chance a connecting corridor places a room along the way
     interconnect_allow_filler       = false, -- Allow connecting into filler/corridor blocks, not just rooms
     interconnect_degree_bonus          = 0.35, -- 0-1: how much rooms with more doors are favoured when deciding to connect
     interconnect_degree_distance_bonus = 1.5,  -- Tile distance discount given to higher-degree connection targets
@@ -150,7 +149,6 @@ Knossos.MODE_CONFIGS.small = {
     interconnect_max_distance = 8,
     interconnect_min_distance = 2,
     interconnect_max_length = 10,
-    interconnect_room_chance = 0.15,
     interconnect_allow_filler = false,
     interconnect_degree_bonus = 0.2,
     interconnect_degree_distance_bonus = 0.75,
@@ -175,7 +173,6 @@ Knossos.MODE_CONFIGS.medium = {
     interconnect_max_distance = 10,
     interconnect_min_distance = 2,
     interconnect_max_length = 14,
-    interconnect_room_chance = 0.3,
     interconnect_allow_filler = false,
     interconnect_degree_bonus = 0.3,
     interconnect_degree_distance_bonus = 1.0,
@@ -200,7 +197,6 @@ Knossos.MODE_CONFIGS.large = {
     interconnect_max_distance = 12,
     interconnect_min_distance = 2,
     interconnect_max_length = 14,
-    interconnect_room_chance = 0.4,
     interconnect_allow_filler = false,
     interconnect_degree_bonus = 0.35,
     interconnect_degree_distance_bonus = 1.25,
@@ -225,7 +221,6 @@ Knossos.MODE_CONFIGS.massive = {
     interconnect_max_distance = 14,
     interconnect_min_distance = 2,
     interconnect_max_length = 14,
-    interconnect_room_chance = 0.5,
     interconnect_allow_filler = false,
     interconnect_degree_bonus = 0.4,
     interconnect_degree_distance_bonus = 1.5,
@@ -250,7 +245,6 @@ Knossos.MODE_CONFIGS.labyrinth = {
     interconnect_max_distance = 16,
     interconnect_min_distance = 2,
     interconnect_max_length = 14,
-    interconnect_room_chance = 0.55,
     interconnect_allow_filler = true,
     interconnect_degree_bonus = 0.5,
     interconnect_degree_distance_bonus = 2.0,
@@ -2271,6 +2265,149 @@ function Knossos.branch_quilt_builder()
         return dx + dy
     end
 
+    -- The cells just outside `target` that lead to a door a corridor can use: a side that is
+    -- already open, or a sealed side whose blueprint has a door in it. Each is paired with the
+    -- direction from itself to that door, which is the doorway a corridor standing there must open.
+    QuiltBuilder.target_door_cells = function (self, target)
+        local cells = {}
+
+        for dir, bx, by, material, material_type in block_border_iter(target.qx, target.qy, target) do
+            if is_walkable(material) or is_walkable(material_type) then
+                local dx, dy = dir_offset(dir)
+                local out_id = xy_to_id(bx + dx, by + dy)
+
+                if not self.grid[out_id] then
+                    cells[#cells + 1] = { x = bx + dx, y = by + dy, dir = INV_DIR[dir] }
+                end
+            end
+        end
+
+        return cells
+    end
+
+    -- How many pieces can make each (arrive-by, leave-by) pair. A quilt's filler set does not hold all
+    -- six corners - lava_floor_08 has only four - and each piece is a finite supply, so a route that
+    -- needs a shape the set cannot make, or more of one than is left, is unbuildable however much room
+    -- it has.
+    QuiltBuilder.filler_shapes = function (self)
+        if self._filler_shapes == nil then
+            local shapes = {}
+
+            for tile in pairs(self.filler_tile_set) do
+                if tile.w == 1 and tile.h == 1 and tile.supply > 0 then
+                    for in_dir in dir_iter() do
+                        if border_has_walkable(tile, in_dir) then
+                            for out_dir in dir_iter() do
+                                if in_dir ~= out_dir and border_has_walkable(tile, out_dir) then
+                                    shapes[in_dir .. out_dir] = (shapes[in_dir .. out_dir] or 0) + tile.supply
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+
+            self._filler_shapes = shapes
+        end
+
+        return self._filler_shapes
+    end
+
+    -- The cells a corridor walks to reach the nearest of `approach`, breadth-first over free grid and
+    -- over (cell, arrival side) pairs so every corner on the way is a shape the filler set has. Each
+    -- cell carries the direction to leave by (the last one points at the door it stands outside);
+    -- nil means nothing is reachable in `max_length` cells.
+    QuiltBuilder.find_connector_path = function (self, door, approach, max_length)
+        local DIRS, NUM_DIRS = { "u", "r", "d", "l" }, 4
+        local shapes = self:filler_shapes()
+        local goals = {}
+
+        for _, cell in ipairs(approach) do
+            goals[xy_to_id(cell.x, cell.y)] = cell
+        end
+
+        -- State = cell * 4 + the side we arrived from (0 = the source door). A turn through a shape
+        -- the filler set lacks is a different state and is simply never explored.
+        local start = xy_to_id(door.out_x, door.out_y)
+        local start_state = start * NUM_DIRS
+        local parent, distance = { [start_state] = false }, { [start_state] = 0 }
+        local queue, head, reached = { start_state }, 1, nil
+
+        -- The side a piece standing on `state`'s cell was entered from.
+        local function back_side(state)
+            local index = state % NUM_DIRS
+
+            return index == 0 and INV_DIR[door.dir] or INV_DIR[DIRS[index]]
+        end
+
+        local function cell_of(state)
+            local index = state % NUM_DIRS
+
+            return (state - index) / NUM_DIRS
+        end
+
+        while head <= #queue and reached == nil do
+            local state = queue[head]
+            head = head + 1
+
+            local cell_id = cell_of(state)
+            local back = back_side(state)
+            local goal = goals[cell_id]
+
+            if goal ~= nil and shapes[back .. goal.dir] then
+                reached = state
+            elseif distance[state] < max_length then
+                local x, y = id_to_xy(cell_id)
+
+                for out_index = 1, NUM_DIRS do
+                    local out_dir = DIRS[out_index]
+                    local dx, dy = dir_offset(out_dir)
+                    local next_cell = xy_to_id(x + dx, y + dy)
+                    local next_state = next_cell * NUM_DIRS + out_index
+
+                    if not self.grid[next_cell] and parent[next_state] == nil
+                       and shapes[back .. out_dir] then
+                        parent[next_state] = state
+                        distance[next_state] = distance[state] + 1
+                        queue[#queue + 1] = next_state
+                    end
+                end
+            end
+        end
+
+        if reached == nil then
+            return nil
+        end
+
+        local states = {}
+        local state = reached
+
+        while state ~= start_state do
+            table.insert(states, 1, state)
+            state = parent[state]
+        end
+
+        table.insert(states, 1, start_state)
+
+        local cells = {}
+
+        for i = 1, #states do
+            local x, y = id_to_xy(cell_of(states[i]))
+            local dir
+
+            if i < #states then
+                -- leave by the side the next cell is on
+                dir = DIRS[states[i + 1] % NUM_DIRS]
+            else
+                dir = goals[cell_of(reached)].dir
+            end
+
+            cells[i] = { x = x, y = y, dir = dir }
+        end
+
+        return cells
+    end
+
     -- Quilt tiles know how many of their border cells are doorways. Rooms with more doorways
     -- can support more connections, so we use their degree to gently favour them.
     local MAX_QUILT_TILE_DEGREE = 6
@@ -2573,30 +2710,6 @@ function Knossos.branch_quilt_builder()
         return nil
     end
 
-    -- Free cells reachable from the open edges of `block`
-    QuiltBuilder.gather_next_steps = function (self, block)
-        local steps = {}
-
-        for dir, bx, by, material in block_border_iter(block.qx, block.qy, block) do
-            if is_walkable(material) then
-                local dx, dy = dir_offset(dir)
-                local nx, ny = bx + dx, by + dy
-
-                if not self.grid[xy_to_id(nx, ny)] then
-                    steps[#steps + 1] = {
-                        dir = dir,
-                        x = nx,
-                        y = ny,
-                        bx = bx,
-                        by = by,
-                    }
-                end
-            end
-        end
-
-        return steps
-    end
-
     -- Does `block` already touch a block we are allowed to connect to?
     QuiltBuilder.find_adjacent_connection = function (self, block, source_block, corridor_set, target_set)
         for dir, bx, by, material in block_border_iter(block.qx, block.qy, block) do
@@ -2648,32 +2761,6 @@ function Knossos.branch_quilt_builder()
         return false
     end
 
-    QuiltBuilder.find_connector_tile = function (self, x, y)
-        local q = {
-            room = false,
-            exit = false,
-            w = "*",
-            h = "*",
-            max_degree = 4,
-        }
-
-        return self:try_find_tile(x, y, q)
-    end
-
-    QuiltBuilder.find_connector_room = function (self, x, y)
-        local q = {
-            room = true,
-            lowest_degree = true,
-            w = "*",
-            h = "*",
-            exclude_tags = {
-                "saferoom",
-            },
-        }
-
-        return self:try_find_tile(x, y, q)
-    end
-
     -- Remove every block we placed for a failed connection attempt and re-seal the source door
     QuiltBuilder.cull_connector = function (self, corridor, corridor_set, source_block, door)
         for i = #corridor, 1, -1 do
@@ -2684,13 +2771,9 @@ function Knossos.branch_quilt_builder()
         self:close_door(source_block, door.dir, door.index, door.bx, door.by)
     end
 
-    -- Walk a hallway out of `door` on `source_block` until it joins one of `target_set`
-    QuiltBuilder.build_connector = function (self, source_block, door, target, target_set)
-        local config = self.branch_config
-        -- The engine requires every block to stay within 20 steps of a doorway (a special block),
-        -- and enclose() adds a few rings after us, so keep connecting corridors comfortably short.
-        local MAX_SAFE_CONNECTOR_LENGTH = 14
-        local max_length = math.min(config.interconnect_max_length or MAX_SAFE_CONNECTOR_LENGTH, MAX_SAFE_CONNECTOR_LENGTH)
+    -- Lay the planned `path` (cells with their pieces, from plan_route) out of `door` on `source_block`
+    -- until it joins one of `target_set`.
+    QuiltBuilder.build_connector = function (self, source_block, door, target, target_set, path)
         local corridor = {}
         local corridor_set = {}
 
@@ -2698,94 +2781,39 @@ function Knossos.branch_quilt_builder()
 
         local current = source_block
 
-        for _ = 1, max_length do
-            if self:find_adjacent_connection(current, source_block, corridor_set, target_set) then
-                self:reanalyze_graph()
+        for i = 1, #path do
+            local cell = path[i]
+            local rollback = self:prepare_target_door(cell.x, cell.y, target)
+            local new_block = self:try_spawning_block_here(cell.x, cell.y, cell.tile)
 
-                return true
-            end
-
-            local steps = self:gather_next_steps(current)
-
-            if #steps == 0 then
-                self:cull_connector(corridor, corridor_set, source_block, door)
-
-                return false
-            end
-
-            for _, step in ipairs(steps) do
-                step.dist = self:distance_to_block(step.x, step.y, target)
-            end
-
-            for i = #steps, 2, -1 do
-                local j = self.randomizer:random(1, i)
-                steps[i], steps[j] = steps[j], steps[i]
-            end
-
-            table.sort(steps, function (a, b)
-                return a.dist < b.dist
-            end)
-
-            local advanced = false
-
-            for _, step in ipairs(steps) do
-                local rollback = self:prepare_target_door(step.x, step.y, target)
-                local tile = self:find_connector_tile(step.x, step.y)
-
-                -- Only place a room when we are not directly bridging into the target
-                if tile and not rollback and self.randomizer:random() < (config.interconnect_room_chance or 0) then
-                    local room = self:find_connector_room(step.x, step.y)
-
-                    if room then
-                        tile = room
-                    end
-                end
-
-                local new_block = tile and self:try_spawning_block_here(step.x, step.y, tile) or nil
-
-                -- A connector tile that would open a second doorway into an exit is never a
-                -- valid link.  Culled the same way as any other dead step.
-                if new_block and self:block_joins_exit(new_block) then
-                    self:remove_block(new_block)
-
-                    new_block = nil
-                end
-
-                if new_block and new_block.neighbor_blocks[current] then
-                    local connection = self:find_adjacent_connection(new_block, source_block, corridor_set, target_set)
-
-                    corridor[#corridor + 1] = new_block
-                    corridor_set[new_block] = true
-                    current = new_block
-                    advanced = true
-
-                    if connection then
-                        self:reanalyze_graph()
-
-                        return true
-                    end
-
-                    if rollback then
-                        rollback()
-                    end
-
-                    break
-                end
-
-                if new_block then
+            -- The piece that opens a second doorway into an exit is never a valid link, and one that
+            -- did not land against the corridor means the route is not buildable: put the side back
+            -- and let the caller try another route.
+            if new_block == nil
+               or self:block_joins_exit(new_block)
+               or not new_block.neighbor_blocks[current] then
+                if new_block ~= nil then
                     self:remove_block(new_block)
                 end
 
                 if rollback then
                     rollback()
                 end
-            end
 
-            if not advanced then
                 self:cull_connector(corridor, corridor_set, source_block, door)
 
                 return false
             end
+
+            corridor[#corridor + 1] = new_block
+            corridor_set[new_block] = true
+            current = new_block
+        end
+
+        if self:find_adjacent_connection(current, source_block, corridor_set, target_set) then
+            self:reanalyze_graph()
+
+            return true
         end
 
         self:cull_connector(corridor, corridor_set, source_block, door)
@@ -2793,11 +2821,147 @@ function Knossos.branch_quilt_builder()
         return false
     end
 
+    -- A piece that would fit here, given how many of each is still available. This is the only place
+    -- a connector's pieces are chosen: the route is planned with them and build_connector places
+    -- exactly these, so the supply the plan spent is the supply the build spends.
+    QuiltBuilder.planned_tile_for = function (self, x, y, forced, left)
+        local q = { w = 1, h = 1, max_degree = 4, u = "*", r = "*", d = "*", l = "*" }
+
+        for dir in dir_iter() do
+            local dx, dy = dir_offset(dir)
+            local neighbor = self.grid[xy_to_id(x + dx, y + dy)]
+
+            if neighbor then
+                q[dir] = neighbor[INV_DIR[dir]].material
+            end
+        end
+
+        -- After the grid, not before: a forced side wins over whatever is standing there, because the
+        -- sides forced are the ones facing the corridor's own pieces (not on the grid) and the source.
+        for _, dir in ipairs(forced) do
+            q[dir] = "g"
+        end
+
+        for tile, supply in pairs(left) do
+            if supply > 0
+               and material_match(q, tile, "u") and material_match(q, tile, "r")
+               and material_match(q, tile, "d") and material_match(q, tile, "l") then
+                left[tile] = supply - 1
+
+                return tile
+            end
+        end
+
+        return nil
+    end
+
+    -- Turn a route into cells with the piece each one gets, or nil when some cell cannot be built. The
+    -- corridor's own pieces are not on the grid yet, so the sides facing them are asked for explicitly,
+    -- the target side is opened first, and each cell spends from that piece's remaining supply - all
+    -- exactly as build_connector will. Without this a route only fails after half of it is built.
+    QuiltBuilder.plan_route = function (self, path, door, target)
+        local left, on_path, cells = {}, {}, {}
+
+        for tile in pairs(self.filler_tile_set) do
+            if tile.w == 1 and tile.h == 1 and tile.degree > 0 then
+                left[tile] = tile.supply
+            end
+        end
+
+        for i = 1, #path do
+            local cell = path[i]
+            local forced = { cell.dir }
+
+            if i == 1 then
+                forced[2] = INV_DIR[door.dir]
+            end
+
+            for dir in dir_iter() do
+                local dx, dy = dir_offset(dir)
+
+                if on_path[xy_to_id(cell.x + dx, cell.y + dy)] then
+                    forced[#forced + 1] = dir
+                end
+            end
+
+            local rollback = self:prepare_target_door(cell.x, cell.y, target)
+            local tile = self:planned_tile_for(cell.x, cell.y, forced, left)
+
+            if rollback then
+                rollback()
+            end
+
+            if tile == nil then
+                return nil
+            end
+
+            on_path[xy_to_id(cell.x, cell.y)] = true
+
+            cells[i] = { x = cell.x, y = cell.y, dir = cell.dir, tile = tile }
+        end
+
+        return cells
+    end
+
+    -- The (target, door, path) routes a corridor can actually walk out of `source_block`, nearest
+    -- target first. A target whose doors are all walled into pockets has no route and is not
+    -- offered: a connector aimlessly trying one of those is what burned the quilt's whole attempt
+    -- budget and still left the endpoint a dead end.
+    QuiltBuilder.reachable_routes = function (self, doors, targets, max_length)
+        return coroutine.wrap(function ()
+            local MAX_TARGETS = 16
+            local MAX_DOORS_PER_TARGET = 6
+
+            for ti = 1, math.min(#targets, MAX_TARGETS) do
+                local target = targets[ti].block
+                local approach = self:target_door_cells(target)
+
+                if #approach > 0 then
+                    local candidates = {}
+
+                    for _, door in ipairs(doors) do
+                        candidates[#candidates + 1] = {
+                            door = door,
+                            distance = self:distance_to_block(door.out_x, door.out_y, target),
+                        }
+                    end
+
+                    table.sort(candidates, function (a, b)
+                        return a.distance < b.distance
+                    end)
+
+                    for ci = 1, math.min(#candidates, MAX_DOORS_PER_TARGET) do
+                        local door = candidates[ci].door
+                        local path = self:find_connector_path(door, approach, max_length)
+
+                        if path ~= nil then
+                            local planned = self:plan_route(path, door, target)
+
+                            if planned ~= nil then
+                                coroutine.yield({
+                                    door = door,
+                                    target = target,
+                                    path = planned,
+                                })
+                            end
+                        end
+                    end
+                end
+            end
+        end)
+    end
+
     -- Try to link a single branch endpoint to one of its nearby neighbours
     QuiltBuilder.try_interconnect_block = function (self, source_block)
         local config = self.branch_config
         local max_dist = config.interconnect_max_distance or 10
         local min_dist = config.interconnect_min_distance or 2
+        -- The engine rejects a block more than 20 steps from a doorway (spawn_block's "Too far from
+        -- doorway"), but a connector runs room to room, so its furthest cell is about half its
+        -- length from one - and enclose()'s rings stay under it too.
+        local MAX_SAFE_CONNECTOR_LENGTH = 24
+        local max_length = math.min(config.interconnect_max_length or MAX_SAFE_CONNECTOR_LENGTH,
+            MAX_SAFE_CONNECTOR_LENGTH)
         local targets = self:find_nearby_connect_targets(source_block, max_dist, min_dist)
 
         if #targets == 0 then
@@ -2816,42 +2980,22 @@ function Knossos.branch_quilt_builder()
             target_set[target.block] = true
         end
 
-        local MAX_TARGETS = 5
-        local MAX_DOORS_PER_TARGET = 2
-        local num_targets = math.min(#targets, MAX_TARGETS)
-
-        for ti = 1, num_targets do
-            local target = targets[ti].block
-            local candidates = {}
-
-            for _, door in ipairs(doors) do
-                candidates[#candidates + 1] = {
-                    door = door,
-                    distance = self:distance_to_block(door.out_x, door.out_y, target),
-                }
+        -- One attempt per route that exists, so no attempt is spent on an unreachable pair.
+        for route in self:reachable_routes(doors, targets, max_length) do
+            if (self._interconnect_attempts_left or 0) <= 0 then
+                return false
             end
 
-            table.sort(candidates, function (a, b)
-                return a.distance < b.distance
-            end)
+            self._interconnect_attempts_left = self._interconnect_attempts_left - 1
 
-            local num_candidates = math.min(#candidates, MAX_DOORS_PER_TARGET)
-
-            for ci = 1, num_candidates do
-                if (self._interconnect_attempts_left or 0) <= 0 then
-                    return false
-                end
-
-                self._interconnect_attempts_left = self._interconnect_attempts_left - 1
-
-                if self:build_connector(source_block, candidates[ci].door, target, target_set) then
-                    return true
-                end
+            if self:build_connector(source_block, route.door, route.target, target_set, route.path) then
+                return true
             end
         end
 
         return false
     end
+
 
     -- Post-pass: give every branch endpoint a chance to dead end, or to join a nearby room instead
     QuiltBuilder.interconnect_branches = function (self)
